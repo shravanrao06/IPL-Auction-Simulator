@@ -1,0 +1,296 @@
+{
+  "season": {
+    "year": 2025,
+    "auctionType": "mega",
+    "currency": "INR",
+    "status": "draft",
+    "rules": {
+      "purse": {
+        "value": 12000,
+        "type": "historical"
+      },
+      "minSquad": {
+        "value": 18,
+        "type": "historical"
+      },
+      "maxSquad": {
+        "value": 25,
+        "type": "historical"
+      },
+      "maxOverseas": {
+        "value": 8,
+        "type": "historical"
+      },
+      "bidIncrements": {
+        "value": [
+          {
+            "below": 100,
+            "step": 5
+          },
+          {
+            "below": 200,
+            "step": 10
+          },
+          {
+            "below": 500,
+            "step": 20
+          },
+          {
+            "below": null,
+            "step": 25
+          }
+        ],
+        "type": "simulation"
+      },
+      "timerSeconds": {
+        "value": 15,
+        "type": "simulation"
+      }
+    }
+  },
+  "teams": [
+    {
+      "code": "CSK",
+      "name": "Chennai Super Kings",
+      "colour": "#f9cd05",
+      "purseAfterRetention": 5500
+    },
+    {
+      "code": "DC",
+      "name": "Delhi Capitals",
+      "colour": "#17449b",
+      "purseAfterRetention": 7300
+    },
+    {
+      "code": "GT",
+      "name": "Gujarat Titans",
+      "colour": "#1b2133",
+      "purseAfterRetention": 6900
+    },
+    {
+      "code": "KKR",
+      "name": "Kolkata Knight Riders",
+      "colour": "#3a225d",
+      "purseAfterRetention": 5100
+    },
+    {
+      "code": "LSG",
+      "name": "Lucknow Super Giants",
+      "colour": "#0057e2",
+      "purseAfterRetention": 6900
+    },
+    {
+      "code": "MI",
+      "name": "Mumbai Indians",
+      "colour": "#004ba0",
+      "purseAfterRetention": 4500
+    },
+    {
+      "code": "PBKS",
+      "name": "Punjab Kings",
+      "colour": "#d71920",
+      "purseAfterRetention": 11050
+    },
+    {
+      "code": "RR",
+      "name": "Rajasthan Royals",
+      "colour": "#e11d74",
+      "purseAfterRetention": 4100
+    },
+    {
+      "code": "RCB",
+      "name": "Royal Challengers Bengaluru",
+      "colour": "#c8102e",
+      "purseAfterRetention": 8300
+    },
+    {
+      "code": "SRH",
+      "name": "Sunrisers Hyderabad",
+      "colour": "#f26522",
+      "purseAfterRetention": 4500
+    }
+  ],
+  "players": [
+    {
+      "name": "Arshdeep Singh",
+      "nationality": "India",
+      "role": "Bowler",
+      "capStatus": "capped",
+      "basePrice": 200,
+      "previousTeamCode": "PBKS",
+      "actualPrice": 1800,
+      "actualTeamCode": "PBKS",
+      "setNo": 1,
+      "lotOrder": 1,
+      "source": "Published 2025 auction lists (news sites); check against iplt20.com",
+      "verified": false
+    },
+    {
+      "name": "Kagiso Rabada",
+      "nationality": "South Africa",
+      "role": "Bowler",
+      "capStatus": "capped",
+      "basePrice": 200,
+      "previousTeamCode": "PBKS",
+      "actualPrice": 1075,
+      "actualTeamCode": "GT",
+      "setNo": 1,
+      "lotOrder": 2,
+      "source": "Published 2025 auction lists (news sites); check against iplt20.com",
+      "verified": false
+    },
+    {
+      "name": "Shreyas Iyer",
+      "nationality": "India",
+      "role": "Batsman",
+      "capStatus": "capped",
+      "basePrice": 200,
+      "previousTeamCode": "KKR",
+      "actualPrice": 2675,
+      "actualTeamCode": "PBKS",
+      "setNo": 1,
+      "lotOrder": 3,
+      "source": "Published 2025 auction lists (news sites); check against iplt20.com",
+      "verified": false
+    },
+    {
+      "name": "Jos Buttler",
+      "nationality": "England",
+      "role": "Wicketkeeper",
+      "capStatus": "capped",
+      "basePrice": 200,
+      "previousTeamCode": "RR",
+      "actualPrice": 1575,
+      "actualTeamCode": "GT",
+      "setNo": 1,
+      "lotOrder": 4,
+      "source": "Published 2025 auction lists (news sites); check against iplt20.com",
+      "verified": false
+    },
+    {
+      "name": "Mitchell Starc",
+      "nationality": "Australia",
+      "role": "Bowler",
+      "capStatus": "capped",
+      "basePrice": 200,
+      "previousTeamCode": "KKR",
+      "actualPrice": 1175,
+      "actualTeamCode": "DC",
+      "setNo": 1,
+      "lotOrder": 5,
+      "source": "Published 2025 auction lists (news sites); check against iplt20.com",
+      "verified": false
+    },
+    {
+      "name": "Rishabh Pant",
+      "nationality": "India",
+      "role": "Wicketkeeper",
+      "capStatus": "capped",
+      "basePrice": 200,
+      "previousTeamCode": "DC",
+      "actualPrice": 2700,
+      "actualTeamCode": "LSG",
+      "setNo": 1,
+      "lotOrder": 6,
+      "source": "Published 2025 auction lists (news sites); check against iplt20.com",
+      "verified": false
+    },
+    {
+      "name": "Mohammed Shami",
+      "nationality": "India",
+      "role": "Bowler",
+      "capStatus": "capped",
+      "basePrice": 200,
+      "previousTeamCode": "GT",
+      "actualPrice": 1000,
+      "actualTeamCode": "SRH",
+      "setNo": 2,
+      "lotOrder": 7,
+      "source": "Published 2025 auction lists (news sites); check against iplt20.com",
+      "verified": false
+    },
+    {
+      "name": "David Miller",
+      "nationality": "South Africa",
+      "role": "Batsman",
+      "capStatus": "capped",
+      "basePrice": 150,
+      "previousTeamCode": "GT",
+      "actualPrice": 750,
+      "actualTeamCode": "LSG",
+      "setNo": 2,
+      "lotOrder": 8,
+      "source": "Published 2025 auction lists (news sites); check against iplt20.com",
+      "verified": false
+    },
+    {
+      "name": "Yuzvendra Chahal",
+      "nationality": "India",
+      "role": "Bowler",
+      "capStatus": "capped",
+      "basePrice": 200,
+      "previousTeamCode": "RR",
+      "actualPrice": 1800,
+      "actualTeamCode": "PBKS",
+      "setNo": 2,
+      "lotOrder": 9,
+      "source": "Published 2025 auction lists (news sites); check against iplt20.com",
+      "verified": false
+    },
+    {
+      "name": "Mohammed Siraj",
+      "nationality": "India",
+      "role": "Bowler",
+      "capStatus": "capped",
+      "basePrice": 200,
+      "previousTeamCode": "RCB",
+      "actualPrice": 1225,
+      "actualTeamCode": "GT",
+      "setNo": 2,
+      "lotOrder": 10,
+      "source": "Published 2025 auction lists (news sites); check against iplt20.com",
+      "verified": false
+    },
+    {
+      "name": "Liam Livingstone",
+      "nationality": "England",
+      "role": "All-rounder",
+      "capStatus": "capped",
+      "basePrice": 200,
+      "previousTeamCode": "PBKS",
+      "actualPrice": 875,
+      "actualTeamCode": "RCB",
+      "setNo": 2,
+      "lotOrder": 11,
+      "source": "Published 2025 auction lists (news sites); check against iplt20.com",
+      "verified": false
+    },
+    {
+      "name": "KL Rahul",
+      "nationality": "India",
+      "role": "Wicketkeeper",
+      "capStatus": "capped",
+      "basePrice": 200,
+      "previousTeamCode": "LSG",
+      "actualPrice": 1400,
+      "actualTeamCode": "DC",
+      "setNo": 2,
+      "lotOrder": 12,
+      "source": "Published 2025 auction lists (news sites); check against iplt20.com",
+      "verified": false
+    },
+    {
+      "name": "Venkatesh Iyer",
+      "nationality": "India",
+      "role": "All-rounder",
+      "capStatus": "capped",
+      "basePrice": 200,
+      "previousTeamCode": "KKR",
+      "actualPrice": 2375,
+      "actualTeamCode": "KKR",
+      "lotOrder": 13,
+      "source": "Published 2025 auction lists (news sites); check against iplt20.com",
+      "verified": false
+    }
+  ]
+}
