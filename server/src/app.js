@@ -1,4 +1,4 @@
-import express from 'express';
+﻿import express from 'express';
 import cors from 'cors';
 import healthRoutes from './routes/healthRoutes.js';
 import authRoutes from './routes/authRoutes.js';
@@ -17,7 +17,11 @@ app.use('/api', auctionRoutes);
 app.use('/api', playerRoutes);
 app.use('/api/auctions', liveRoutes);
 app.use('/api/admin', adminRoutes);
+const dist = new URL('../../client/dist/', import.meta.url);
+app.use(express.static(decodeURIComponent(dist.pathname)));
+app.get(/^(?!\/api\/).*/, (req, res, next) => res.sendFile('index.html', { root: decodeURIComponent(dist.pathname) }, (err) => err && next()));
 app.use(notFound);
 app.use(errorHandler);
 
 export default app;
+
