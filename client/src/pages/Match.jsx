@@ -38,6 +38,8 @@ export default function Match() {
   const [voice, setVoice] = useState(false);
   const [tab, setTab] = useState('matches');
   const [error, setError] = useState('');
+  const [highlights, setHighlights] = useState(false);
+  const [choice, setChoice] = useState(() => { try { return localStorage.getItem(`toss-${id}`) || 'bowl'; } catch { return 'bowl'; } });
 
   useEffect(() => {
     api.get(`/auctions/${id}/squads`).then((r) => {
@@ -48,8 +50,8 @@ export default function Match() {
   }, [id]);
 
   const teams = useMemo(() => data?.teams.map((t) => lineupFor(t, t.code === data.userTeamCode ? data.lineup : null)) || [], [data]);
-  const season = useMemo(() => (teams.length ? buildSeason(teams, id, format) : null), [teams, id, format]);
-  const events = useMemo(() => open?.innings.flatMap((i) => i.events) || [], [open]);
+  const season = useMemo(() => (teams.length ? buildSeason(teams, id, format, data.userTeamCode, choice) : null), [teams, id, format, choice]);
+  const events = useMemo(() => open?.innings.flatMap((i) => i.events).filter((e) => !highlights || e.how || e.runs === 6 || e.legal > 114 || (e.target && e.score >= e.target)) || [], [open, highlights]);
   const event = events[ball];
   const over = open && ball >= events.length - 1;
 
@@ -84,7 +86,7 @@ export default function Match() {
     setFormat(f);
     api.put(`/auctions/${id}/tournament`, { day: next, format: f }).catch(() => setError('Progress was not saved.'));
   };
-  const watch = (match) => { setOpen(match); setBall(-1); setPlaying(true); window.scrollTo(0, 0); };
+  const watch = (match) => { setOpen(match); setBall(-1); setHighlights(false); setPlaying(true); window.scrollTo(0, 0); };
   const roles = (code) => team(code);
 
   if (open) {
@@ -108,6 +110,7 @@ export default function Match() {
             ))}
           </div>
         </div>
+        <p className="mt-2 text-center text-sm">{open.toss}</p>
         <div className="mt-3 grid gap-3 md:grid-cols-[3fr_2fr]">
           <div className="relative">
             <Ground event={event} colours={[team(batting).colour, team(bowling).colour]} ms={ms} />
@@ -137,6 +140,7 @@ export default function Match() {
           <button className={button} onClick={() => setAudio(!audio)}>Sound {audio ? 'on' : 'off'}</button>
           <button className={button} onClick={() => setVoice(!voice)}>Commentary voice {voice ? 'on' : 'off'}</button>
           <button className={button} onClick={() => setBall(events.length - 1)}>Skip to result</button>
+          <button className={button} onClick={() => { setHighlights(!highlights); setBall(-1); setPlaying(true); }}>{highlights ? 'Full match' : 'Highlights'}</button>
         </div>
         {over && (
           <section className="mt-4 text-center">
@@ -156,12 +160,23 @@ export default function Match() {
 
   return (
     <main className="mx-auto max-w-3xl px-4 py-4">
-      <h1 className="text-3xl font-extrabold">Tournament</h1>
+      <header className="rounded-2xl border-b-8 bg-[radial-gradient(ellipse_at_50%_0,#3b62c4,#14234d_55%,#070c1f)] p-6 text-center" style={{ borderColor: team(mine).colour }}>
+        <h1 className="font-display text-5xl font-extrabold">IPL {data.year} Tournament</h1>
+        <p className="mt-1">{team(mine).name}</p>
+        <ol className="mt-4 flex justify-center gap-2 text-sm font-bold">
+          {['League', 'Knockouts', 'Final'].map((stage, i) => (
+            <li key={stage} className={`rounded-full px-4 py-1 ${i === (day < season.league ? 0 : day < season.days.length - 1 ? 1 : 2) ? 'bg-paddle text-pitch' : 'bg-white/10'}`}>{stage}</li>
+          ))}
+        </ol>
+      </header>
       <p><Link to={`/auctions/${id}/team`} className="text-paddle underline">Manage team</Link> · Captain: {team(mine).xi.find((p) => p.id === team(mine).captain)?.name || 'not set'}</p>
       {error && <p role="alert" className="text-unsold">{error}</p>}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <label>Knockouts <select className="rounded bg-panel p-2" value={format} disabled={day > season.league} onChange={(e) => save(day, e.target.value)}>
           <option value="ipl">IPL playoffs</option><option value="semi">Semi-finals and final</option>
+        </select></label>
+        <label>If we win the toss <select className="rounded bg-panel p-2" value={choice} disabled={day > 0} onChange={(e) => { setChoice(e.target.value); try { localStorage.setItem(`toss-${id}`, e.target.value); } catch { /* not saved */ } }}>
+          <option value="bat">Bat first</option><option value="bowl">Bowl first</option>
         </select></label>
         <button className={gold} disabled={day >= season.days.length} onClick={() => save(day + 1)}>Finish this match day</button>
         {day < season.league && <button className={button} onClick={() => save(season.league)}>Simulate league</button>}
@@ -170,6 +185,10 @@ export default function Match() {
 
       {champion && (
         <div className="mt-4 rounded-2xl border-2 border-paddle bg-black/40 p-5 text-center">
+          <div aria-hidden="true" className="pointer-events-none fixed inset-0 motion-reduce:hidden">
+            <style>{'@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}'}</style>
+            {Array.from({ length: 40 }, (_, i) => <span key={i} className="absolute -top-4 h-3 w-2" style={{ left: `${(i * 37) % 100}%`, background: [team(champion).colour, '#ffc629', '#fff'][i % 3], animation: `fall ${2 + (i % 5) / 2}s ${(i % 7) / 5}s ease-in forwards` }} />)}
+          </div>
           <p className="text-6xl motion-safe:animate-bounce">🏆</p>
           <p className="text-2xl font-black text-paddle">{team(champion).name} are IPL {data.year} champions!</p>
         </div>
@@ -183,7 +202,7 @@ export default function Match() {
           <h2 className="font-bold">Day {d + 1} {d === day ? '· today' : ''} {d >= season.league && '· knockouts'}</h2>
           {[...list].sort((m) => ([m.a.code, m.b.code].includes(mine) ? -1 : 1)).map((m) => (
             <button key={m.a.code + m.b.code} onClick={() => watch(m)} className={`mt-2 flex w-full justify-between gap-3 rounded-lg bg-panel p-3 text-left ${[m.a.code, m.b.code].includes(mine) ? 'ring-1 ring-paddle' : ''}`}>
-              <span><b>{m.a.code} v {m.b.code}</b><span className="block text-sm text-white/60">{m.label}</span></span>
+              <span><b className="flex items-center gap-2 font-display text-2xl">{[m.a, m.b].map((t, i) => <span key={t.code} className="flex items-center gap-2">{i === 1 && <span className="text-sm text-white/50">v</span>}<span style={{ background: t.colour }} className="rounded px-2 [text-shadow:0_1px_3px_black]">{t.code}</span></span>)}</b>{d < day && <span className="block text-sm">{m.innings.map((n) => `${n.code} ${n.score}/${n.wickets}`).join(', ')}</span>}<span className="block text-sm text-white/60">{m.label}</span></span>
               <span className="text-right text-sm">{d < day ? <>{m.result}<span className="block text-paddle">⭐ {m.motm.name}</span></> : '▶ Watch live'}</span>
             </button>
           ))}
@@ -196,7 +215,7 @@ export default function Match() {
           <tbody>
             {table.map((r, i) => (
               <tr key={r.code} className={`${r.code === mine ? 'font-extrabold text-paddle' : ''} ${i === 3 ? 'border-b-2 border-sold' : ''}`}>
-                <td className="p-1">{i + 1}</td><td>{r.code}</td><td>{r.p}</td><td>{r.w}</td><td>{r.p - r.w}</td><td>{r.nrr.toFixed(2)}</td><td>{2 * r.w}</td>
+                <td className="p-1">{i + 1}</td><td><span aria-hidden="true" className="mr-2 inline-block h-3 w-3 rounded-full" style={{ background: team(r.code).colour }} />{r.code}</td><td>{r.p}</td><td>{r.w}</td><td>{r.p - r.w}</td><td>{r.nrr.toFixed(2)}</td><td>{2 * r.w}</td>
               </tr>
             ))}
           </tbody>

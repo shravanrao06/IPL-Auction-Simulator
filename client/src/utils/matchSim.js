@@ -31,7 +31,8 @@ export function lineupFor(team, saved) {
   const byId = new Map(team.players.map((p) => [p.id, p]));
   const xi = line.order.slice(0, 11).map((id) => byId.get(id)).filter(Boolean);
   for (let n = 1; xi.length < 11; n++) xi.push({ id: `${team.code}-${n}`, name: `${team.code} Reserve ${n}`, role: 'Batsman' });
-  return { code: team.code, name: team.name, colour: team.colour, xi, captain: line.captain, vice: line.vice };
+  const bench = line.order.slice(11).map((id) => byId.get(id)).filter(Boolean);
+  return { bench, code: team.code, name: team.name, colour: team.colour, xi, captain: line.captain, vice: line.vice };
 }
 
 const lines = {
@@ -42,7 +43,9 @@ const lines = {
   6: ['SIX! That is huge, into the stands!', 'SIX! Over long off, what a strike!', 'SIX! Out of the ground!'],
 };
 
-function innings(bat, bowl, random, target) {
+const pitches = [['Balanced pitch', 1, 1], ['Flat batting pitch', 1.18, 0.88], ['Tricky bowling pitch', 0.84, 1.18]];
+
+function innings(bat, bowl, random, target, [, hit, risk] = pitches[0]) {
   const batters = bat.xi.map((p) => ({ p, team: bat.code, r: 0, b: 0, four: 0, six: 0, out: '', form: 0.75 + random() * 0.5 }));
   let attack = bowl.xi.filter((p) => p.role === 'Bowler' || p.role === 'All-rounder').sort((a, b) => bowling(b) - bowling(a)).slice(0, 6);
   for (let i = 10; attack.length < 5; i--) if (!attack.includes(bowl.xi[i])) attack.push(bowl.xi[i]);
@@ -66,8 +69,8 @@ function innings(bat, bowl, random, target) {
       const stats = x.p.stats, trust = Math.min(1, (stats?.balls || 0) / 200);
       const sr = 118 + trust * ((stats?.sr || 118) - 118), avg = 16 + trust * ((stats?.avg || 16) - 16);
       const econ = bowler.p.stats?.econ || 8.6;
-      const out = Math.min(0.1, Math.max(0.028, sr / 100 / Math.max(avg, 9))) * (8.3 / econ) * (over >= 16 ? 1.3 : 1) / x.form * 0.74;
-      const power = Math.min(1.9, (sr / 124) * (econ / 8.3) * x.form * (over < 6 ? 1.1 : over >= 16 ? 1.35 : 0.9));
+      const out = Math.min(0.1, Math.max(0.028, sr / 100 / Math.max(avg, 9))) * (8.3 / econ) * (over >= 16 ? 1.3 : 1) / x.form * 0.74 * risk;
+      const power = Math.min(1.9, (sr / 124) * (econ / 8.3) * x.form * hit * (over < 6 ? 1.1 : over >= 16 ? 1.35 : 0.9));
       legal += 1; x.b += 1; bowler.b += 1;
       if (random() < out) {
         const roll = random(), fielder = pick(bowl.xi.filter((p) => p !== bowler.p), random);
@@ -105,13 +108,29 @@ function innings(bat, bowl, random, target) {
 
 export const points = ({ r = 0, six = 0, four = 0 }, w = 0, c = 0) => r + 2 * six + four + 25 * w + 8 * c;
 
-export function playMatch(a, b, seed) {
+// A player can miss a match if a fit replacement is on the bench
+function fit(team, random, out) {
+  const spare = [...(team.bench || [])];
+  if (random() > 0.12 || !spare.length) return team;
+  const i = Math.floor(random() * team.xi.length), hurt = team.xi[i];
+  const cover = spare.find((p) => p.role === hurt.role && !p.isOverseas);
+  if (!cover) return team;
+  out.push(`${hurt.name} (${team.code})`);
+  return { ...team, xi: team.xi.map((p) => (p === hurt ? cover : p)) };
+}
+
+export function playMatch(a, b, seed, mine, choice) {
   const random = rng(seed);
-  const [first, second] = random() < 0.5 ? [a, b] : [b, a];
-  const one = innings(first, second, random);
-  const two = innings(second, first, random, one.score + 1);
+  const injured = [];
+  const home = fit(a, random, injured), away = fit(b, random, injured);
+  const pitch = pitches[Math.floor(random() * pitches.length)];
+  const [won, lost] = random() < 0.5 ? [home, away] : [away, home];
+  const call = won.code === mine ? choice : random() < 0.5 ? 'bat' : 'bowl';
+  const [first, second] = call === 'bat' ? [won, lost] : [lost, won];
+  const one = innings(first, second, random, undefined, pitch);
+  const two = innings(second, first, random, one.score + 1, pitch);
   const tied = one.score === two.score;
-  const winner = two.score > one.score ? second : !tied ? first : random() < 0.5 ? a : b;
+  const winner = two.score > one.score ? second : !tied ? first : random() < 0.5 ? home : away;
   const result = tied ? `Scores level. ${winner.name} win the Super Over` :
     winner === second ? `${winner.name} win by ${10 - two.wickets} wickets` : `${winner.name} win by ${one.score - two.score} runs`;
   const tally = new Map();
@@ -126,5 +145,5 @@ export function playMatch(a, b, seed) {
     i.catches.forEach((x) => give(x, 8));
   });
   const best = [...tally.values()].sort((x, y) => (y.pts + (y.team === winner.code ? 15 : 0)) - (x.pts + (x.team === winner.code ? 15 : 0)))[0];
-  return { a, b, first: first.code, innings: [one, two], winner: winner.code, result, motm: best, toss: `${first.name} bat first` };
+  return { a, b, first: first.code, innings: [one, two], winner: winner.code, result, motm: best, toss: `${won.name} won the toss and chose to ${call}. ${pitch[0]}.${injured.length ? ` Injured: ${injured.join(', ')}.` : ''}` };
 }

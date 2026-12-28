@@ -32,31 +32,58 @@ export function placeBid(lot, code, amount) {
 }
 
 // Repeatable random number from 0 to 1
-function random(text) {
+export function random(text) {
   let h = 2166136261;
   for (const c of text) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
   h = Math.imul(h ^ (h >>> 15), 2246822507);
   return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
 }
 
+const cache = new WeakMap();
+// Chance that only one team wants a player, so they sell at base price
+const quiet = { 'A tier': 0.12, 'B tier': 0.3, 'C tier': 0.45, Uncapped: 0.5 };
+
+export const styles = ['Star chaser', 'Bargain hunter', 'Balanced'];
+export const styleOf = (auction, code) => styles[Math.floor(random(`${auction.seed}-style-${code}`) * styles.length)];
+
 // A team's private limit: the estimate, varied per player and per team
 function limit(auction, lot, team) {
-  const has = auction.lots?.filter((l) => l.status === 'sold' && l.leader === team.code && l.role === lot.role).length || 0;
+  // Count squads once per player, so finishing a long auction stays quick
+  let counts = cache.get(lot);
+  if (!counts) {
+    counts = {};
+    for (const l of auction.lots || []) if (l.status === 'sold') counts[l.leader + l.role] = (counts[l.leader + l.role] || 0) + 1;
+    cache.set(lot, counts);
+  }
+  const has = counts[team.code + lot.role] || 0;
   const need = has < (targets[lot.role] ?? 99) ? 1 : 0.6;
   const demand = 0.7 + random(`${auction.seed}-${lot.order}`) * 0.9;
   const interest = 0.5 + random(`${auction.seed}-${lot.order}-${team.code}`) * 0.8;
-  return Math.round((lot.expected || lot.basePrice * 3) * demand * interest * need);
+  const value = Math.round((lot.expected || lot.basePrice * 3) * demand * interest * need);
+  const style = styleOf(auction, team.code);
+  const star = lot.tier === 'Marquee' || lot.tier === 'A tier';
+  const taste = style === 'Star chaser' ? (star ? 1.2 : 0.85) : style === 'Bargain hunter' ? (star ? 0.85 : 1.15) : 1;
+  // Teams pace their purse instead of spending it all early
+  const slots = Math.max(4, (auction.rulesSnapshot.minSquad?.value || 18) - team.squadCount);
+  return Math.min(Math.round(value * taste), Math.round((team.purse / slots) * 3.5));
 }
 
 export function aiBid(auction, lot, includeUser = false) {
   const amount = nextBid(lot, auction.rulesSnapshot);
+  const chance = lot.round === 2 ? 0.7 : quiet[lot.tier] || 0;
+  const oneBuyer = random(`${auction.seed}-${lot.order}-quiet`) < chance;
+  if (oneBuyer && lot.leader) return false;
+  // Some lower-tier players go unsold the first time
+  if (!lot.leader && lot.round !== 2 && (lot.tier === 'C tier' || lot.tier === 'Uncapped') && random(`${auction.seed}-${lot.order}-none`) < 0.12) return false;
   const keen = auction.teams.filter(
     (t) => (includeUser || t.code !== auction.userTeamCode) && t.code !== lot.leader &&
       !bidProblem(t, lot, auction.rulesSnapshot, amount) &&
-      amount <= limit(auction, lot, t)
+      (oneBuyer || amount <= limit(auction, lot, t))
   );
   if (!keen.length) return false;
-  const pick = keen[Math.floor(random(`${auction.seed}-${lot.order}-${amount}`) * keen.length)];
+  // Two teams usually duel until one drops out
+  const rival = lot.bids.at(-2)?.team;
+  const pick = keen.find((t) => t.code === rival) || keen[Math.floor(random(`${auction.seed}-${lot.order}-${amount}`) * keen.length)];
   placeBid(lot, pick.code, amount);
   return true;
 }

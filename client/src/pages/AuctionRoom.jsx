@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import api from '../api/client.js';
 import { PlayerPhoto, Record } from '../components/common/Player.jsx';
+import { Report, SoldCard, Strength, useAuctioneer } from '../components/common/Extras.jsx';
 import { price } from '../utils/format.js';
 
 const button = 'rounded-md px-4 py-2 font-bold disabled:opacity-40';
@@ -14,6 +15,10 @@ export default function AuctionRoom() {
   const [error, setError] = useState('');
   const [left, setLeft] = useState(null);
   const [extra, setExtra] = useState(0);
+  const [speed, setSpeed] = useState('Fast');
+  const [autoNext, setAutoNext] = useState(true);
+  const [wait, seconds] = { Normal: [1400, 10], Fast: [700, 7], Turbo: [250, 4] }[speed];
+  const [voice, setVoice] = useState(false);
   const queue = useRef(Promise.resolve());
   const pending = useRef(0);
 
@@ -23,7 +28,7 @@ export default function AuctionRoom() {
 
   // Requests run one at a time. Automatic turns are skipped while one is waiting.
   const act = useCallback((action, body) => {
-    if (pending.current && (action === 'ai' || action === 'close')) return;
+    if (pending.current && (action === 'ai' || action === 'close' || action === 'next')) return;
     pending.current += 1;
     queue.current = queue.current.then(async () => {
       try {
@@ -46,10 +51,17 @@ export default function AuctionRoom() {
   useEffect(() => {
     setExtra(0);
     if (!open) return setLeft(null);
-    setLeft(a.timer);
-    const turn = setTimeout(() => act('ai', { lotIndex }), 2500);
+    setLeft(seconds);
+    const turn = setTimeout(() => act('ai', { lotIndex }), wait);
     return () => clearTimeout(turn);
-  }, [open, lotIndex, bids, act]);
+  }, [open, lotIndex, bids, act, wait, seconds]);
+
+  const closed = a?.status === 'live' && a.lot && a.lot.status !== 'open';
+  useEffect(() => {
+    if (!closed || !autoNext) return;
+    const timer = setTimeout(() => act('next', { lotIndex }), wait + 800);
+    return () => clearTimeout(timer);
+  }, [closed, autoNext, lotIndex, act, wait]);
 
   useEffect(() => {
     if (!open || left === null) return;
@@ -62,12 +74,13 @@ export default function AuctionRoom() {
     return () => clearTimeout(tick);
   }, [left, open, lotIndex, act]);
 
+  const call = !open || left === null || !a?.lot ? '' : left <= 2 && a.lot.currentBid ? 'Going twice…' : left <= 4 && a.lot.currentBid ? 'Going once…' : a.lot.leader ? `With ${a.lot.leader}` : 'Who will open the bidding?';
+  useAuctioneer(voice, call, a?.lot?.status, a?.lot?.leader, a?.lot?.currentBid);
+
   if (!a) return <p className="p-8">{error || 'Loading'}</p>;
   const { lot, player, user } = a;
   const amount = a.nextBid + extra;
   const leader = a.teams.find((t) => t.code === lot?.leader);
-
-  const call = !open ? '' : left <= 3 && lot.currentBid ? 'Going twice…' : left <= 6 && lot.currentBid ? 'Going once…' : leader ? `With ${leader.code}` : 'Who will open the bidding?';
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-4">
@@ -90,11 +103,29 @@ export default function AuctionRoom() {
         <p className="mt-6 text-xl font-bold">Auction complete. <Link to={`/auctions/${id}/match`} className="text-paddle underline">Play the tournament</Link> or <Link to={`/auctions/${id}/team`} className="text-paddle underline">pick your XI and captain</Link></p>
       )}
 
+      <details className="mt-3 rounded-lg bg-white/5 p-3 text-sm">
+        <summary className="cursor-pointer font-bold">How to play</summary>
+        <p>Raise your paddle to bid, or pass to skip a player. Buy at least 18 players, with no more than 8 from overseas, then play the tournament.</p>
+      </details>
+      {a.status === 'completed' && <Report id={id} />}
+      {lot?.status === 'sold' && a.status === 'live' && (lot.leader === user.code || lot.currentBid >= 1000) && <SoldCard player={player} team={leader} amount={lot.currentBid} />}
+
       {lot && a.status !== 'completed' && (
         <section className="stage mt-4 rounded-2xl border border-paddle/40 p-4 shadow-2xl">
           <p className="text-center text-sm uppercase tracking-widest text-paddle">
-            {lot.round === 2 ? 'Second round: unsold players' : 'Player auction'} · Lot {a.lotIndex + 1} of {a.totalLots}
+            {lot.round === 2 ? 'Accelerated round: unsold players' : lot.tier ? `${lot.tier} set` : 'Player auction'} · Lot {a.lotIndex + 1} of {a.totalLots}
           </p>
+          <ol aria-label="Auction phases" className="mt-3 flex flex-wrap justify-center gap-2 text-sm">
+            {a.phases.map((p) => (
+              <li key={p.name} className={`rounded-full px-3 py-1 font-bold ${lot.round !== 2 && lot.tier === p.name ? 'bg-paddle text-pitch' : p.done === p.total ? 'bg-sold/20 text-sold' : 'bg-white/10'}`}>{p.name} {p.done}/{p.total}</li>
+            ))}
+          </ol>
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-3 text-sm">
+            <label>Speed <select value={speed} onChange={(e) => setSpeed(e.target.value)} className="rounded bg-panel p-1">{['Normal', 'Fast', 'Turbo'].map((s) => <option key={s}>{s}</option>)}</select></label>
+            <label><input type="checkbox" checked={autoNext} onChange={(e) => setAutoNext(e.target.checked)} /> Next player automatically</label>
+            <label><input type="checkbox" checked={voice} onChange={(e) => setVoice(e.target.checked)} /> Auctioneer voice</label>
+            {a.status === 'live' && lot.tier && <button className="underline text-paddle" onClick={() => window.confirm('Let the computer finish this set, bidding for your team too?') && act('skipset')}>Finish this set</button>}
+          </div>
           <div className="mt-3 grid gap-4 md:grid-cols-2">
             <article className="rounded-xl bg-black/30 p-4">
               <div className="flex items-center gap-4">
@@ -117,12 +148,12 @@ export default function AuctionRoom() {
               <p aria-live="polite" className="mt-1 text-lg">{call}{a.status === 'paused' && ' (paused)'}</p>
               {open && (
                 <div className="mt-2 h-2 w-full rounded bg-white/10">
-                  <div className="h-2 rounded bg-sold transition-all duration-1000" style={{ width: `${(left / a.timer) * 100}%` }} />
+                  <div className="h-2 rounded bg-sold transition-all duration-1000" style={{ width: `${(left / seconds) * 100}%` }} />
                 </div>
               )}
               {lot.status !== 'open' && (
                 <p className={`mt-3 -rotate-6 rounded border-4 px-6 py-2 text-3xl font-black motion-safe:animate-[stamp_.5s] ${lot.status === 'sold' ? 'border-sold text-sold' : 'border-unsold text-unsold'}`}>
-                  {lot.status === 'sold' ? `SOLD to ${leader.code}` : 'UNSOLD'}
+                  {lot.status === 'sold' ? `SOLD to ${leader.code}${lot.currentBid === lot.basePrice ? ' at base price' : ''}` : 'UNSOLD'}
                 </p>
               )}
               <ul className="mt-3 text-sm text-white/70">
@@ -132,7 +163,7 @@ export default function AuctionRoom() {
             </div>
           </div>
 
-          <div className="mt-4 flex flex-wrap justify-center gap-2">
+          <div className="sticky bottom-0 z-10 mt-4 flex flex-wrap justify-center gap-2 bg-pitch/95 py-2">
             {open && (
               <>
                 <button className={`${main_} text-lg`} disabled={!!a.bidProblem || lot.userPassed} onClick={() => act('bid', { lotIndex, amount })}>Raise paddle {price(amount)}</button>
@@ -158,12 +189,14 @@ export default function AuctionRoom() {
                 <p className="font-extrabold">{t.code}{t.code === user.code && ' (you)'}</p>
                 <p className="text-white/70">{price(t.purse)}</p>
                 <p className="text-white/70">{t.squadCount} players</p>
+                {t.code !== user.code && <p className="text-xs text-paddle">{a.styles[t.code]}</p>}
               </li>
             ))}
           </ul>
         </section>
       )}
 
+      <Strength squad={a.squad} />
       <h2 className="mt-6 text-xl font-bold">Your squad</h2>
       {!a.squad.length && <p className="text-white/70">No players bought yet.</p>}
       <ul className="mt-2 grid gap-2 sm:grid-cols-2">

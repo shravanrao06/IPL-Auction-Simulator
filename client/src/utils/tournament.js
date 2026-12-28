@@ -14,10 +14,10 @@ export function standings(teams, matches) {
 }
 
 // days: league rounds (each pair once), then the knockouts
-export function buildSeason(teams, seed, format) {
+export function buildSeason(teams, seed, format, mine, choice = 'bowl') {
   const ring = teams.length % 2 ? [...teams, null] : [...teams];
   const days = [];
-  const play = (a, b, label) => ({ ...playMatch(a, b, `${seed}-${label}-${a.code}-${b.code}`), label });
+  const play = (a, b, label) => ({ ...playMatch(a, b, `${seed}-${label}-${a.code}-${b.code}`, mine, choice), label });
   for (let d = 0; d < ring.length - 1; d++) {
     const day = [];
     for (let i = 0; i < ring.length / 2; i++) {

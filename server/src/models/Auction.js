@@ -23,6 +23,7 @@ const lot = new Schema(
     isOverseas: Boolean,
     role: String,
     expected: Number,
+    tier: String,
     round: { type: Number, default: 1 },
     status: { type: String, enum: ['pending', 'open', 'sold', 'unsold'], default: 'pending' },
     currentBid: Number,

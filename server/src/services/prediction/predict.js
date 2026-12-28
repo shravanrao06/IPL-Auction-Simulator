@@ -18,6 +18,31 @@ export function expectedPrice({ basePrice, capStatus, role, dateOfBirth }, aucti
   return Math.max(basePrice, Math.round(price / 5) * 5);
 }
 
+export const tiers = ['Marquee', 'A tier', 'B tier', 'C tier', 'Uncapped'];
+
+// Runs and wickets per match, weighted to the latest season
+function rating(s) {
+  const per = (x) => (x?.matches ? (x.runs + x.wickets * 22) / x.matches : 0);
+  return (0.4 * per(s) + 0.6 * per(s.last || s)) * Math.min(1, s.matches / 25);
+}
+
+export function tierFor({ basePrice, statsSnapshot: s }) {
+  if (!s) return tiers[basePrice >= 200 ? 0 : basePrice >= 150 ? 1 : basePrice >= 75 ? 2 : basePrice >= 50 ? 3 : 4];
+  const r = rating(s);
+  if (r >= 30 && basePrice >= 150) return 'Marquee';
+  if (r >= 20 && basePrice >= 75) return 'A tier';
+  return r >= 12 ? 'B tier' : basePrice >= 50 ? 'C tier' : 'Uncapped';
+}
+
+// Market value: stars with strong records cost more
+export function valueFor(row, auctionDate) {
+  const s = row.statsSnapshot;
+  if (!s) return expectedPrice(row, auctionDate);
+  const r = rating(s);
+  const value = { Marquee: 800 + (r - 30) * 50, 'A tier': 400 + (r - 20) * 30, 'B tier': 150 + (r - 12) * 25 }[tierFor(row)] ?? row.basePrice * 1.4;
+  return Math.max(row.basePrice, Math.round(value / 5) * 5);
+}
+
 // teams: [{ code, purse, squadCount, overseasCount, roles: { Bowler: 2 } }]
 export function demandFor(player, expected, teams, rules) {
   const gap = (t) => roleTarget[player.role] - (t.roles?.[player.role] || 0);
